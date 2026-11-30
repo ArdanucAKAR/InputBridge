@@ -1,10 +1,10 @@
 import AppKit
 
-/// The content of the InputBridge menu bar item: the colour app icon at the far left, then the battery columns,
-/// each a small SF Symbol above its percentage.
+/// The content of the InputBridge menu bar item: the colour app icon at the far left, then one entry per battery,
+/// each an SF Symbol beside its percentage on one line: `⌨ 82%`, `🎧 L 90%`, `▭ 60% ⚡`.
 ///
 /// Colours are `.labelColor` (or `.systemRed` when low), resolved against the view's effective appearance. Inside
-/// the status bar button that follows the menu bar itself, so the columns stay readable on a light menu bar over a
+/// the status bar button that follows the menu bar itself, so the entries stay readable on a light menu bar over a
 /// dark wallpaper and the other way round.
 final class StatusItemView: NSView {
     var icon = NSImage() {
@@ -17,47 +17,44 @@ final class StatusItemView: NSView {
 
     private enum Metrics {
         static let iconSize: CGFloat = 18
-        /// Before every column: after the icon, or after the previous column.
-        static let columnSpacing: CGFloat = 6
-        static let symbolPointSize: CGFloat = 8
-        static let boltPointSize: CGFloat = 6.5
-        /// Between the parts of the top row: device symbol, earbud letter, charging bolt.
-        static let boltSpacing: CGFloat = 1
-        static var labelFont: NSFont { NSFont.systemFont(ofSize: 7.5, weight: .bold) }
-        /// The top row is this tall in every column, so all percentages share one baseline.
-        /// With `rowSpacing` and the 13 pt cap height, about 18 pt: fits the 22 pt menu bar of a Mac without a notch.
-        static let topRowHeight: CGFloat = 7.5
-        /// Between the top row and the cap height of the percentage.
-        static let rowSpacing: CGFloat = 2
-        /// The columns sit this much above the button's centre, on the same line as the clock and other status items'
+        /// Before every entry: after the icon, or after the previous entry.
+        static let entrySpacing: CGFloat = 8
+        /// The device symbol is as tall as the percentage beside it.
+        static let symbolPointSize: CGFloat = 13
+        static let boltPointSize: CGFloat = 10
+        /// Between the symbol (and its earbud letter) and the percentage.
+        static let symbolSpacing: CGFloat = 3
+        /// Between the symbol and the earbud letter, and between the percentage and the charging bolt.
+        static let tightSpacing: CGFloat = 1
+        static var labelFont: NSFont { NSFont.systemFont(ofSize: 9, weight: .bold) }
+        /// The entries sit this much above the button's centre, on the line of the clock and the other status items'
         /// text, which macOS centres optically rather than geometrically.
-        static let raise: CGFloat = 1.5
-        /// The size system monitors use for the value under a small label.
-        static var font: NSFont { NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold) }
+        static let raise: CGFloat = 1
+        static var font: NSFont { NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium) }
     }
 
-    /// One column, measured and ready to draw.
-    private struct ColumnLayout {
-        let symbol: NSImage?
-        let label: NSAttributedString?
-        let bolt: NSImage?
-        let text: NSAttributedString
+    /// One entry, measured and ready to draw: its parts from left to right with the space before each.
+    private struct EntryLayout {
+        enum Part {
+            case image(NSImage)
+            case text(NSAttributedString, font: NSFont)
 
-        /// Symbol, letter and bolt, the ones present, with `boltSpacing` between them.
-        var topRowWidth: CGFloat {
-            let widths = [symbol?.size.width, label.map { ceil($0.size().width) }, bolt?.size.width].compactMap { $0 }
-            return widths.reduce(0, +) + CGFloat(max(widths.count - 1, 0)) * Metrics.boltSpacing
+            var width: CGFloat {
+                switch self {
+                case .image(let image): return image.size.width
+                case .text(let text, _): return ceil(text.size().width)
+                }
+            }
         }
 
-        var textWidth: CGFloat { text.size().width }
+        let parts: [(spaceBefore: CGFloat, part: Part)]
 
-        /// As wide as the wider of the two rows.
-        var width: CGFloat { ceil(max(topRowWidth, textWidth)) }
+        var width: CGFloat { ceil(parts.reduce(0) { $0 + $1.spaceBefore + $1.part.width }) }
     }
 
     override var intrinsicContentSize: NSSize {
         let widths = columns.map { measure($0, color: .labelColor).width }
-        let width = Metrics.iconSize + widths.reduce(0) { $0 + Metrics.columnSpacing + $1 }
+        let width = Metrics.iconSize + widths.reduce(0) { $0 + Metrics.entrySpacing + $1 }
         return NSSize(width: width, height: NSView.noIntrinsicMetric)
     }
 
@@ -83,71 +80,58 @@ final class StatusItemView: NSView {
         guard !columns.isEmpty else { return }
         // Resolve the dynamic colours against the menu bar's appearance, not the app's.
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            drawColumns()
+            drawEntries()
         }
     }
 
     // MARK: Drawing
 
-    private func drawColumns() {
+    private func drawEntries() {
         let font = Metrics.font
-        let contentHeight = Metrics.topRowHeight + Metrics.rowSpacing + font.capHeight
-        let baseline = aligned((bounds.height - contentHeight) / 2 + Metrics.raise)
-        let topRowMidY = baseline + font.capHeight + Metrics.rowSpacing + Metrics.topRowHeight / 2
+        let baseline = aligned((bounds.height - font.capHeight) / 2 + Metrics.raise)
+        // Symbols and letters are centred on the percentage's capitals.
+        let midY = baseline + font.capHeight / 2
 
         var x = Metrics.iconSize
         for column in columns {
-            x += Metrics.columnSpacing
-            let layout = measure(column, color: Self.resolved(Self.color(for: column.tone)))
-            let width = layout.width
-
-            var symbolX = x + (width - layout.topRowWidth) / 2
-            if let symbol = layout.symbol {
-                drawImage(symbol, x: symbolX, midY: topRowMidY)
-                symbolX += symbol.size.width + Metrics.boltSpacing
+            x += Metrics.entrySpacing
+            for (spaceBefore, part) in measure(column, color: Self.resolved(Self.color(for: column.tone))).parts {
+                x += spaceBefore
+                switch part {
+                case .image(let image):
+                    let rect = NSRect(
+                        x: aligned(x), y: aligned(midY - image.size.height / 2),
+                        width: image.size.width, height: image.size.height)
+                    image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+                case .text(let text, let textFont):
+                    // Without `.usesLineFragmentOrigin` the rectangle's origin is the baseline of the single line.
+                    let y = aligned(midY - textFont.capHeight / 2)
+                    text.draw(
+                        with: NSRect(x: aligned(x), y: y, width: part.width, height: textFont.capHeight), options: [])
+                }
+                x += part.width
             }
-            if let label = layout.label {
-                // Centre the letter's capitals on the row, like the symbols.
-                let labelFont = Metrics.labelFont
-                label.draw(
-                    with: NSRect(
-                        x: aligned(symbolX), y: aligned(topRowMidY - labelFont.capHeight / 2),
-                        width: ceil(label.size().width), height: labelFont.capHeight),
-                    options: [])
-                symbolX += ceil(label.size().width) + Metrics.boltSpacing
-            }
-            if let bolt = layout.bolt {
-                drawImage(bolt, x: symbolX, midY: topRowMidY)
-            }
-
-            let textX = aligned(x + (width - layout.textWidth) / 2)
-            // Without `.usesLineFragmentOrigin` the rectangle's origin is the baseline of the single line.
-            layout.text.draw(
-                with: NSRect(x: textX, y: baseline, width: ceil(layout.textWidth), height: font.capHeight),
-                options: [])
-
-            x += width
         }
     }
 
-    private func drawImage(_ image: NSImage, x: CGFloat, midY: CGFloat) {
-        let rect = NSRect(
-            x: aligned(x), y: aligned(midY - image.size.height / 2),
-            width: image.size.width, height: image.size.height)
-        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
-    }
-
-    private func measure(_ column: MenuBarColumn, color: NSColor) -> ColumnLayout {
-        let bolt = column.tone == .charging ? Self.symbol("bolt.fill", pointSize: Metrics.boltPointSize, color: color) : nil
-        let text = NSAttributedString(string: column.text, attributes: [.font: Metrics.font, .foregroundColor: color])
-        let label = column.label.map {
-            NSAttributedString(string: $0, attributes: [.font: Metrics.labelFont, .foregroundColor: color])
+    private func measure(_ column: MenuBarColumn, color: NSColor) -> EntryLayout {
+        var parts: [(CGFloat, EntryLayout.Part)] = []
+        if let symbol = Self.symbol(column.symbol, pointSize: Metrics.symbolPointSize, color: color) {
+            parts.append((0, .image(symbol)))
         }
-        return ColumnLayout(
-            symbol: Self.symbol(column.symbol, pointSize: Metrics.symbolPointSize, color: color),
-            label: label,
-            bolt: bolt,
-            text: text)
+        if let label = column.label {
+            let font = Metrics.labelFont
+            let text = NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: color])
+            parts.append((parts.isEmpty ? 0 : Metrics.tightSpacing, .text(text, font: font)))
+        }
+        let font = Metrics.font
+        let text = NSAttributedString(string: column.text, attributes: [.font: font, .foregroundColor: color])
+        parts.append((parts.isEmpty ? 0 : Metrics.symbolSpacing, .text(text, font: font)))
+        if column.tone == .charging,
+           let bolt = Self.symbol("bolt.fill", pointSize: Metrics.boltPointSize, color: color) {
+            parts.append((Metrics.tightSpacing, .image(bolt)))
+        }
+        return EntryLayout(parts: parts)
     }
 
     private func contentChanged() {
