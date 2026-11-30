@@ -138,3 +138,14 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
 - Tıkla aç, tekrar tıkla kapat (yeniden açılmaz), ⌘, ayarlar, "Show battery levels", Bluetooth kopması: ekranda
   doğrulandı. AirPods tek/ayrı ile düşük ve şarj tonları: sahte okumalarla ekranda doğrulandı (AirPods bağlı değildi).
 - Çentikli ekran: bu Mac'te yok, denenmedi.
+
+## İkinci Mac turu (2026-11-30)
+
+- **Düzen değişti.** Kullanıcı beta.4'te üstteki simgeleri çok küçük buldu. Her cihaz artık tek satırda: 13 pt simge,
+  yanında yüzde (`⌨ 80%`, `🎧 L 75%`, `▭ 96% ⚡`). Yukarıdaki "üstte simge, altta yüzde" tarifinin yerini alır.
+- **Birincil kaynak: macOS'un aksesuar güç kaynakları** (`pmset -g accps`'in ve sistemin Bluetooth pil göstergesinin
+  listesi). G915'i (`system_profiler` BLE seviyesini yalnızca ara sıra listeliyor), AirPods kulaklık ve kutusunu,
+  trackpad'i şarj durumuyla birlikte izin gerektirmeden verir. `IOPSCopyPowerSourcesByType` açık başlıklarda yok;
+  `dlsym` ile aranır, bulunamaz ya da liste boşsa IORegistry ve `system_profiler` okunur.
+- **AirPods kutudayken.** Liste onları son seviyeleriyle tutmaya devam eder; Mac'le eşleşmiş ama bağlı olmayan bir
+  Bluetooth cihazının adını taşıyan okuma gösterilmez. Ölçüm: bağlantıdan ~5 sn sonra görünür, kopmadan ~1 sn sonra gider.
