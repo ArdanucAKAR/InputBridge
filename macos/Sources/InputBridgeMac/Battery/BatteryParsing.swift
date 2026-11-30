@@ -217,6 +217,114 @@ enum SystemProfilerParser {
     }
 }
 
+/// Builds readings from macOS's accessory power sources: the list behind `pmset -g accps` and the Bluetooth battery
+/// widget. One description per source; AirPods come as a `Combined` entry (its `Combined Parts` are the earbuds) or
+/// as `Left` and `Right` entries, plus a `Case` entry, tied together by `Group Identifier`.
+enum PowerSourceParser {
+    private static let earbudParts: Set<String> = ["Combined", "Left", "Right", "Case"]
+
+    private struct Headset {
+        var name: String?
+        var caseName: String?
+        var left: BatteryComponent?
+        var right: BatteryComponent?
+        var caseLevel: BatteryComponent?
+    }
+
+    static func readings(
+        _ descriptions: [[String: Any]], keyboardPattern: NSRegularExpression, readAt: Date
+    ) -> [BatteryReading] {
+        var readings: [BatteryReading] = []
+        var headsets: [String: Headset] = [:]
+        var headsetOrder: [String] = []
+
+        for description in descriptions where isConnectedAccessory(description) {
+            let name = description["Name"] as? String ?? ""
+            if let part = description["Part Identifier"] as? String, earbudParts.contains(part) {
+                let group = description["Group Identifier"] as? String ?? headsetName(fromCase: name)
+                if headsets[group] == nil { headsetOrder.append(group) }
+                var headset = headsets[group] ?? Headset()
+                switch part {
+                case "Case":
+                    headset.caseName = name
+                    headset.caseLevel = component(description, role: .case)
+                case "Combined":
+                    headset.name = name
+                    for earbud in description["Combined Parts"] as? [[String: Any]] ?? [] {
+                        switch earbud["Part Identifier"] as? String {
+                        case "Left": headset.left = component(earbud, role: .left)
+                        case "Right": headset.right = component(earbud, role: .right)
+                        default: break
+                        }
+                    }
+                case "Left":
+                    headset.name = name
+                    headset.left = component(description, role: .left)
+                default:
+                    headset.name = name
+                    headset.right = component(description, role: .right)
+                }
+                headsets[group] = headset
+                continue
+            }
+
+            guard !name.isEmpty, let level = component(description, role: .main) else { continue }
+            let range = NSRange(name.startIndex..<name.endIndex, in: name)
+            let isKeyboard = keyboardPattern.firstMatch(in: name, options: [], range: range) != nil
+            let identifier = description["Accessory Identifier"] as? String ?? name
+            readings.append(BatteryReading(
+                deviceId: isKeyboard ? BatteryIds.sharedKeyboard : "bluetooth:" + identifier,
+                name: name,
+                // The keyboard pattern wins: macOS files the G915 under "Mouse".
+                kind: isKeyboard ? .keyboard : SystemProfilerParser.kind(minorType: description["Accessory Category"] as? String),
+                components: [level],
+                readAt: readAt))
+        }
+
+        for group in headsetOrder {
+            guard let headset = headsets[group] else { continue }
+            let components = [headset.left, headset.right, headset.caseLevel].compactMap { $0 }
+            guard !components.isEmpty else { continue }
+            let name = headset.name ?? headsetName(fromCase: headset.caseName ?? group)
+            readings.append(BatteryReading(
+                deviceId: "apple:" + name, name: name, kind: .headset, components: components, readAt: readAt))
+        }
+        return readings
+    }
+
+    /// Leaves out readings named after a Bluetooth device that is paired with this Mac but not connected to it: macOS
+    /// keeps AirPods in the list, with their last levels, while they sit in the closed case or are on another device.
+    /// A name `pairedNames` does not know (a Bluetooth LE device IOBluetooth leaves out) is kept.
+    static func connected(_ readings: [BatteryReading], pairedNames: [String: Bool]) -> [BatteryReading] {
+        readings.filter { pairedNames[$0.name] ?? true }
+    }
+
+    /// Paired devices by name, connected or not; a name used twice counts as connected when either one is.
+    static func pairedNames(_ devices: [(name: String, connected: Bool)]) -> [String: Bool] {
+        devices.reduce(into: [:]) { names, device in names[device.name] = (names[device.name] ?? false) || device.connected }
+    }
+
+    /// An accessory (not this Mac's own battery or a UPS) that is connected now.
+    private static func isConnectedAccessory(_ description: [String: Any]) -> Bool {
+        guard description["Type"] as? String == "Accessory Source" else { return false }
+        return (description["Is Present"] as? NSNumber)?.boolValue ?? true
+    }
+
+    /// The level as a percentage of `Max Capacity`; nil without a level.
+    private static func component(_ description: [String: Any], role: ComponentRole) -> BatteryComponent? {
+        guard let current = (description["Current Capacity"] as? NSNumber)?.intValue else { return nil }
+        let maximum = (description["Max Capacity"] as? NSNumber)?.intValue ?? 100
+        let percent = maximum > 0 ? Int((Double(current) * 100 / Double(maximum)).rounded()) : current
+        let charging = (description["Is Charging"] as? NSNumber)?.boolValue ?? false
+        return BatteryComponent(role: role, percent: min(max(percent, 0), 100), charging: charging)
+    }
+
+    /// "AirPods Pro Case" → "AirPods Pro".
+    private static func headsetName(fromCase name: String) -> String {
+        name.hasSuffix(" Case") ? String(name.dropLast(" Case".count)) : name
+    }
+}
+
 /// Builds readings for Apple peripherals found as `AppleDeviceManagementHIDEventService` (Product, BatteryPercent).
 enum AppleHIDParser {
     static func reading(product: String, batteryPercent: Int?, charging: Bool) -> BatteryReading? {

@@ -104,7 +104,14 @@ final class BatteryMonitor: NSObject, ObservableObject {
 
     private func publish() {
         let shown = enabled ? BatteryOrder.sorted(local) : []
-        if shown != visible { visible = shown }
+        guard shown != visible else { return }
+        let before = MenuBarColumns.tooltip(visible), after = MenuBarColumns.tooltip(shown)
+        visible = shown
+        // What the menu bar shows, once per change: devices coming and going can be told from the log alone.
+        if after != before {
+            let line = after.isEmpty ? "none" : after.replacingOccurrences(of: "\n", with: "; ")
+            BatteryLog.logger.notice("Showing: \(line, privacy: .public)")
+        }
     }
 
     /// A HID device that goes away is hidden half a second later; one that arrives is read once it is up.
