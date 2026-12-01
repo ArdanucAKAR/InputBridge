@@ -38,7 +38,7 @@ public static class BatteryIconRenderer
     }
 
     /// <summary>
-    /// The device glyph in the top row and the percentage large below it (see <see cref="BatteryIconLayout"/>).
+    /// The device glyph in the top half and the percentage below it (see <see cref="BatteryIconLayout"/>).
     /// White on a dark taskbar, black on a light one; glyph and digits turn red when low. While charging the bolt
     /// takes the right of the top row.
     /// </summary>

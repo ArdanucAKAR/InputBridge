@@ -6,20 +6,21 @@ namespace InputBridge.Windows;
 public readonly record struct IconBoxes(RectangleF Glyph, RectangleF Digits, RectangleF? Bolt);
 
 /// <summary>
-/// Splits a square tray icon into a top row for the device glyph (and the bolt while charging) and a larger bottom
-/// row for the percentage. Every box is snapped to whole pixels so 1 px strokes and digit edges stay crisp at 16 px.
+/// Splits a square tray icon into a top half for the device glyph (and the bolt while charging) and a bottom row for
+/// the percentage. The glyph gets the larger share so the device reads at a glance; the tooltip has the exact name.
+/// Every box is snapped to whole pixels so 1 px strokes and digit edges stay crisp at 16 px.
 /// </summary>
 public static class BatteryIconLayout
 {
     /// <summary>Share of the icon height the top (glyph) row takes.</summary>
-    private const float GlyphRowRatio = 0.4f;
+    private const float GlyphRowRatio = 0.5f;
 
     /// <summary>Share of the icon width the bolt takes at the right of the top row while charging.</summary>
     private const float BoltWidthRatio = 0.4f;
 
     public static IconBoxes Compute(int size, bool charging)
     {
-        // 16 px: glyph 6, gap 1, digits 9. 20: 8/1/11. 24: 10/2/12. 32: 13/2/17.
+        // 16 px: glyph 8, gap 1, digits 7. 20: 10/1/9. 24: 12/2/10. 32: 16/2/14.
         var glyphHeight = MathF.Round(size * GlyphRowRatio);
         var gap = MathF.Max(1f, MathF.Round(size / 16f));
         var digitsTop = glyphHeight + gap;

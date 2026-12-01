@@ -149,3 +149,11 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
   `dlsym` ile aranır, bulunamaz ya da liste boşsa IORegistry ve `system_profiler` okunur.
 - **AirPods kutudayken.** Liste onları son seviyeleriyle tutmaya devam eder; Mac'le eşleşmiş ama bağlı olmayan bir
   Bluetooth cihazının adını taşıyan okuma gösterilmez. Ölçüm: bağlantıdan ~5 sn sonra görünür, kopmadan ~1 sn sonra gider.
+
+## Windows simge boyutu (2026-12-01)
+
+- Kullanıcı Windows tepsisindeki cihaz simgelerini de çok küçük buldu. Tepsi ikonu sabit bir kare (`SM_CXSMICON`,
+  %100 ölçekte 16 px) olduğundan Mac'teki gibi yan yana dizilemiyor; kullanıcı tek kareyi korumayı ve simgeyi
+  büyütmeyi seçti (cihaz başına iki ikon ve aynı karede yan yana seçenekleri reddedildi).
+- Üst satır ikonun yarısı oldu: 16 px'te simge 8, boşluk 1, yüzde 7 px (önce 6/1/9). 20: 10/1/9, 24: 12/2/10,
+  32: 16/2/14. Rakamlar küçüldü; kullanıcının Windows'unda okunurluğu kontrol edilecek.

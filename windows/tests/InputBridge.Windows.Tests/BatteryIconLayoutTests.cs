@@ -27,8 +27,12 @@ public class BatteryIconLayoutTests
     }
 
     [Theory, MemberData(nameof(Sizes))]
-    public void Digits_TakeAtLeastHalfTheHeight(int size, bool charging) =>
-        Assert.True(BatteryIconLayout.Compute(size, charging).Digits.Height >= size * 0.5f);
+    public void Glyph_TakesTheTopHalf(int size, bool charging) =>
+        Assert.Equal(size * 0.5f, BatteryIconLayout.Compute(size, charging).Glyph.Height);
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void Digits_KeepAtLeastTwoFifthsOfTheHeight(int size, bool charging) =>
+        Assert.True(BatteryIconLayout.Compute(size, charging).Digits.Height >= size * 0.4f);
 
     [Theory, MemberData(nameof(Sizes))]
     public void Boxes_AreSnappedToWholePixels(int size, bool charging)
