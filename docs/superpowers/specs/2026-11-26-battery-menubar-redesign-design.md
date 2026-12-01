@@ -157,3 +157,6 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
   büyütmeyi seçti (cihaz başına iki ikon ve aynı karede yan yana seçenekleri reddedildi).
 - Üst satır ikonun yarısı oldu: 16 px'te simge 8, boşluk 1, yüzde 7 px (önce 6/1/9). 20: 10/1/9, 24: 12/2/10,
   32: 16/2/14. Rakamlar küçüldü; kullanıcının Windows'unda okunurluğu kontrol edilecek.
+- **Beta.6 sonrası:** 7 px rakamlar Windows'ta okunmadı. Kullanıcı yüzdeyi ikondan çıkarmayı seçti: simge ikonun
+  tamamını kaplıyor, yüzde yalnızca üzerine gelince açılan ipucunda (`G915 TKL — 80%`). Düşük pil simgeyi kırmızı
+  yapar; şarj olurken sağ alt çeyrekte simgeden oyulmuş bir şimşek durur.

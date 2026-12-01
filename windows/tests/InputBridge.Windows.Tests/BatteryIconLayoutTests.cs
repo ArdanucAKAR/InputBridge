@@ -15,48 +15,27 @@ public class BatteryIconLayoutTests
     {
         var b = BatteryIconLayout.Compute(size, charging);
         AssertInside(b.Glyph, size);
-        AssertInside(b.Digits, size);
         if (b.Bolt is { } bolt) AssertInside(bolt, size);
     }
 
     [Theory, MemberData(nameof(Sizes))]
-    public void Glyph_SitsAboveDigits(int size, bool charging)
-    {
-        var b = BatteryIconLayout.Compute(size, charging);
-        Assert.True(b.Glyph.Bottom <= b.Digits.Top);
-    }
-
-    [Theory, MemberData(nameof(Sizes))]
-    public void Glyph_TakesTheTopHalf(int size, bool charging) =>
-        Assert.Equal(size * 0.5f, BatteryIconLayout.Compute(size, charging).Glyph.Height);
-
-    [Theory, MemberData(nameof(Sizes))]
-    public void Digits_KeepAtLeastTwoFifthsOfTheHeight(int size, bool charging) =>
-        Assert.True(BatteryIconLayout.Compute(size, charging).Digits.Height >= size * 0.4f);
+    public void Glyph_FillsTheIcon(int size, bool charging) =>
+        Assert.Equal(new RectangleF(0, 0, size, size), BatteryIconLayout.Compute(size, charging).Glyph);
 
     [Theory, MemberData(nameof(Sizes))]
     public void Boxes_AreSnappedToWholePixels(int size, bool charging)
     {
         var b = BatteryIconLayout.Compute(size, charging);
         AssertWholePixels(b.Glyph);
-        AssertWholePixels(b.Digits);
         if (b.Bolt is { } bolt) AssertWholePixels(bolt);
     }
 
     [Fact]
-    public void Sixteen_Pixels_KeepsAOnePixelGapBetweenGlyphAndDigits()
-    {
-        var b = BatteryIconLayout.Compute(16, false);
-        Assert.Equal(1f, b.Digits.Top - b.Glyph.Bottom);
-    }
-
-    [Fact]
-    public void Bolt_OnlyWhenCharging_BesideTheGlyph()
+    public void Bolt_OnlyWhenCharging_InTheBottomRightQuarter()
     {
         Assert.Null(BatteryIconLayout.Compute(16, false).Bolt);
-        var b = BatteryIconLayout.Compute(16, true);
-        Assert.NotNull(b.Bolt);
-        Assert.True(b.Bolt!.Value.Left >= b.Glyph.Right && b.Bolt.Value.Bottom <= b.Digits.Top);
+        Assert.Equal(new RectangleF(8, 8, 8, 8), BatteryIconLayout.Compute(16, true).Bolt);
+        Assert.Equal(new RectangleF(12, 12, 12, 12), BatteryIconLayout.Compute(24, true).Bolt);
     }
 
     private static void AssertInside(RectangleF box, int size)

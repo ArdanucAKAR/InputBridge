@@ -5,14 +5,10 @@ using System.Runtime.InteropServices;
 
 namespace InputBridge.Windows;
 
-/// <summary>Draws a device's battery percentage as a tray icon (GDI+).</summary>
+/// <summary>Draws a device's battery tray icon (GDI+): what the device is, red when low, with a bolt while charging.</summary>
 public static class BatteryIconRenderer
 {
     private static readonly Color LowColor = Color.FromArgb(0xE8, 0x11, 0x23);
-
-    // Bahnschrift ships with Windows 10 and later; its digits stay readable at 16 px. "100" uses the condensed cut.
-    private static readonly string[] RegularFonts = ["Bahnschrift SemiBold", "Segoe UI Semibold", "Segoe UI"];
-    private static readonly string[] CondensedFonts = ["Bahnschrift SemiBold Condensed", "Arial Narrow", "Segoe UI Semibold"];
 
     // Lightning bolt in a unit box (x right, y down).
     private static readonly PointF[] Bolt =
@@ -23,8 +19,7 @@ public static class BatteryIconRenderer
 
     public static Icon Render(BatteryReading reading, bool darkTaskbar, int size)
     {
-        var label = BatteryIconVisual.Label(BatteryIconVisual.Primary(reading).Percent);
-        using var bitmap = Draw(label, BatteryIconVisual.Tone(reading), reading.Kind, darkTaskbar, size);
+        using var bitmap = Draw(BatteryIconVisual.Tone(reading), reading.Kind, darkTaskbar, size);
         var handle = bitmap.GetHicon();
         try
         {
@@ -38,11 +33,11 @@ public static class BatteryIconRenderer
     }
 
     /// <summary>
-    /// The device glyph in the top half and the percentage below it (see <see cref="BatteryIconLayout"/>).
-    /// White on a dark taskbar, black on a light one; glyph and digits turn red when low. While charging the bolt
-    /// takes the right of the top row.
+    /// The device glyph across the whole icon (see <see cref="BatteryIconLayout"/>); the percentage is in the tooltip.
+    /// White on a dark taskbar, black on a light one; the glyph turns red when low. While charging a bolt sits in the
+    /// bottom-right corner.
     /// </summary>
-    public static Bitmap Draw(string label, IconTone tone, DeviceKind kind, bool darkTaskbar, int size)
+    public static Bitmap Draw(IconTone tone, DeviceKind kind, bool darkTaskbar, int size)
     {
         var plain = darkTaskbar ? Color.White : Color.Black;
         var color = tone switch
@@ -59,46 +54,13 @@ public static class BatteryIconRenderer
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.Clear(Color.Transparent);
 
-        using (var text = LabelPath(label, boxes.Digits))
-        using (var brush = new SolidBrush(color))
-        {
-            g.FillPath(brush, text);
-        }
-
         DrawGlyph(g, kind, boxes.Glyph, color, StrokeWidth(size));
-        if (boxes.Bolt is { } bolt) DrawBolt(g, plain, bolt, boxes.Digits.Top);
+        if (boxes.Bolt is { } bolt) DrawBolt(g, plain, bolt);
         return bitmap;
     }
 
-    /// <summary>
-    /// The label as an outline as tall as <paramref name="box"/>, centred in it and squeezed sideways when it would be
-    /// wider. The left edge is snapped to whole pixels so the digit edges stay crisp at 16 px.
-    /// </summary>
-    private static GraphicsPath LabelPath(string label, RectangleF box)
-    {
-        var path = new GraphicsPath();
-        using var family = PickFamily(label.Length >= 3 ? CondensedFonts : RegularFonts);
-        using var format = new StringFormat(StringFormat.GenericTypographic);
-        path.AddString(label, family, (int)FontStyle.Regular, 100f, PointF.Empty, format);
-
-        var bounds = path.GetBounds();
-        if (bounds.Width <= 0 || bounds.Height <= 0) return path;
-
-        var scaleY = box.Height / bounds.Height;
-        var scaleX = Math.Min(scaleY, box.Width / bounds.Width);
-        var width = bounds.Width * scaleX;
-        var left = box.Left + MathF.Round((box.Width - width) / 2f);
-
-        using var transform = new Matrix();
-        transform.Translate(left, box.Top);
-        transform.Scale(scaleX, scaleY);
-        transform.Translate(-bounds.X, -bounds.Y);
-        path.Transform(transform);
-        return path;
-    }
-
-    /// <summary>A small bolt in <paramref name="box"/>, cut out of its surroundings above the digits with a transparent margin.</summary>
-    private static void DrawBolt(Graphics g, Color color, RectangleF box, float digitsTop)
+    /// <summary>A small bolt in <paramref name="box"/>, cut out of the glyph under it with a transparent margin.</summary>
+    private static void DrawBolt(Graphics g, Color color, RectangleF box)
     {
         // Wider than the bolt's natural 0.66 so its diagonals stay solid at 16 px.
         var height = box.Height;
@@ -115,15 +77,10 @@ public static class BatteryIconRenderer
         {
             margin.Widen(pen);
             var mode = g.CompositingMode;
-            var clip = g.Clip;
-            // The margin only separates the bolt from the glyph; it must not bite into the digits below.
-            g.SetClip(new RectangleF(0, 0, g.VisibleClipBounds.Width, digitsTop));
             g.CompositingMode = CompositingMode.SourceCopy;
             g.FillPath(clear, margin);
             g.FillPath(clear, bolt);
             g.CompositingMode = mode;
-            g.Clip = clip;
-            clip.Dispose();
         }
 
         // Under 8 px tall (16 px icons) the bolt's thin diagonals fade to grey, so a thin outline in the same colour fattens them.
@@ -287,16 +244,6 @@ public static class BatteryIconRenderer
         path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
         path.CloseFigure();
         return path;
-    }
-
-    private static FontFamily PickFamily(IEnumerable<string> names)
-    {
-        foreach (var name in names)
-        {
-            try { return new FontFamily(name); }
-            catch (ArgumentException) { /* not installed; try the next one */ }
-        }
-        return new FontFamily(System.Drawing.Text.GenericFontFamilies.SansSerif);
     }
 
     [DllImport("user32.dll", SetLastError = true)]
