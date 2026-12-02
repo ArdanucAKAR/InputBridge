@@ -28,26 +28,26 @@ public class FluentIconsTests
     }
 
     [Theory]
-    [InlineData("keyboard_regular", 16, 16)]
-    [InlineData("keyboard_regular", 20, 20)]
-    [InlineData("keyboard_regular", 24, 24)]
-    [InlineData("keyboard_regular", 32, 16)]   // no 32 px design: the 16 px one doubled keeps its strokes on whole pixels
+    [InlineData("keyboard_filled", 16, 16)]
+    [InlineData("keyboard_filled", 20, 20)]
+    [InlineData("keyboard_filled", 24, 24)]
+    [InlineData("keyboard_filled", 32, 16)]   // no 32 px design: the 16 px one doubled keeps its strokes on whole pixels
     [InlineData("flash_filled", 8, 16)]        // the 16 px design halved
     [InlineData("flash_filled", 10, 20)]
     [InlineData("flash_filled", 12, 12)]
-    [InlineData("headphones_regular", 40, 20)] // 20 px doubled
-    [InlineData("headphones_regular", 18, 20)] // nothing fits exactly: the next larger design, scaled down
-    [InlineData("headphones_regular", 64, 32)]
+    [InlineData("headphones_filled", 40, 20)] // 20 px doubled
+    [InlineData("headphones_filled", 18, 20)] // nothing fits exactly: the next larger design, scaled down
+    [InlineData("headphones_filled", 64, 32)]
     public void Design_PicksTheSizeThatScalesCleanest(string name, int size, int design) =>
         Assert.Equal(design, FluentIcons.Design(name, size));
 
     [Fact]
     public void Path_ScalesTheDesignIntoTheBox()
     {
-        using var path = FluentIcons.Path("keyboard_regular", new RectangleF(10, 20, 32, 32));
+        using var path = FluentIcons.Path("keyboard_filled", new RectangleF(10, 20, 32, 32));
         var bounds = path.GetBounds();
 
-        // keyboard_16_regular spans x 1..15 and y 3..13; doubled and moved by (10, 20).
+        // keyboard_16_filled spans x 1..15 and y 3..13; doubled and moved by (10, 20).
         Assert.Equal(12, bounds.X, 2);
         Assert.Equal(26, bounds.Y, 2);
         Assert.Equal(28, bounds.Width, 2);

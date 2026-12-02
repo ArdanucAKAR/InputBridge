@@ -7,7 +7,8 @@ namespace InputBridge.Windows;
 
 /// <summary>
 /// Draws a device's battery tray icon (GDI+): what the device is, red when low, with a bolt while charging. The symbols
-/// are Fluent UI System Icons (see <see cref="FluentIcons"/>), Windows 11's own icon design.
+/// are filled Fluent UI System Icons (see <see cref="FluentIcons"/>), Windows 11's own icon design: solid shapes
+/// stay legible at 16 px where 1 px outlines do not.
 /// </summary>
 public static class BatteryIconRenderer
 {
@@ -17,10 +18,11 @@ public static class BatteryIconRenderer
 
     public static string IconName(DeviceKind kind) => kind switch
     {
-        DeviceKind.Keyboard => "keyboard_regular",
-        DeviceKind.Mouse => "mouse_regular",
-        DeviceKind.Headset => "headphones_regular",
-        DeviceKind.Trackpad => "hand_point_regular",
+        DeviceKind.Keyboard => "keyboard_filled",
+        DeviceKind.Mouse => "mouse_filled",
+        DeviceKind.Headset => "headphones_filled",
+        DeviceKind.Trackpad => "hand_point_filled",
+        // battery_10_filled is a thick hollow shell that blurs at 16 px; the regular one already reads as a full battery.
         _ => "battery_10_regular"
     };
 

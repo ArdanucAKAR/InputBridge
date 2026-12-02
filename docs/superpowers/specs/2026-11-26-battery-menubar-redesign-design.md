@@ -181,3 +181,7 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
   kalınlıklarıyla dört boyutta yeniden çizildi; ortadaki dikiş tam piksele denk gelsin diye genişliği tek sayı.
   Tam karşılığı olmayan boyutlarda tam katı büyütülür (32 px klavye = 16 px × 2), olmazsa iki katı yarıya indirilir
   (8 px şimşek = 16 px ÷ 2). Alfa temizliği (≤63 / ≥192) kaldı.
+- **Beta.11 sonrası:** Kullanıcı 1 px'lik çizgi (regular) simgeleri tepside çok kötü buldu ve dolu (filled) simge
+  istedi. Klavye, kulaklık, el ve şimşek artık Fluent'in `_filled` çizimleri. Fare dolu gövde, düğme dikişi oyuk
+  (Fluent'in `keyboard_mouse_*_filled` faresi gibi). "Diğer" `battery_10_regular`'da kaldı: `battery_10_filled` 16
+  px'te bulanıklaşan kalın, içi boş bir kabuk; regular olan zaten dolu pil gibi görünüyor.

@@ -28,24 +28,25 @@ public class BatteryIconRendererTests
     [Fact]
     public void IconName_IsTheFluentIconForTheKind()
     {
-        Assert.Equal("keyboard_regular", BatteryIconRenderer.IconName(DeviceKind.Keyboard));
-        Assert.Equal("mouse_regular", BatteryIconRenderer.IconName(DeviceKind.Mouse));
-        Assert.Equal("headphones_regular", BatteryIconRenderer.IconName(DeviceKind.Headset));
-        Assert.Equal("hand_point_regular", BatteryIconRenderer.IconName(DeviceKind.Trackpad));
+        Assert.Equal("keyboard_filled", BatteryIconRenderer.IconName(DeviceKind.Keyboard));
+        Assert.Equal("mouse_filled", BatteryIconRenderer.IconName(DeviceKind.Mouse));
+        Assert.Equal("headphones_filled", BatteryIconRenderer.IconName(DeviceKind.Headset));
+        Assert.Equal("hand_point_filled", BatteryIconRenderer.IconName(DeviceKind.Trackpad));
         Assert.Equal("battery_10_regular", BatteryIconRenderer.IconName(DeviceKind.Other));
     }
 
     [Fact]
     public void Draw_StraightEdgesLandOnWholePixels()
     {
-        // keyboard_16_regular's frame runs from y 3 to 4 between x 3 and 13: drawn 1:1 that row is fully covered
-        // and the rows on either side are empty, the way the system's own tray icons look.
+        // keyboard_16_filled runs from y 3 to 13 between rounded corners: drawn 1:1 its top and bottom rows are fully
+        // covered and the rows outside are empty, the way the system's own tray icons look.
         using var bitmap = BatteryIconRenderer.Draw(IconTone.Normal, DeviceKind.Keyboard, darkTaskbar: true, 16);
         for (var x = 3; x < 13; x++)
         {
-            Assert.Equal(255, bitmap.GetPixel(x, 3).A);
             Assert.Equal(0, bitmap.GetPixel(x, 2).A);
-            Assert.Equal(0, bitmap.GetPixel(x, 4).A);
+            Assert.Equal(255, bitmap.GetPixel(x, 3).A);
+            Assert.Equal(255, bitmap.GetPixel(x, 12).A);
+            Assert.Equal(0, bitmap.GetPixel(x, 13).A);
         }
     }
 
