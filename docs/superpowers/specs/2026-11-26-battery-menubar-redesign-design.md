@@ -160,3 +160,7 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
 - **Beta.6 sonrası:** 7 px rakamlar Windows'ta okunmadı. Kullanıcı yüzdeyi ikondan çıkarmayı seçti: simge ikonun
   tamamını kaplıyor, yüzde yalnızca üzerine gelince açılan ipucunda (`G915 TKL — 80%`). Düşük pil simgeyi kırmızı
   yapar; şarj olurken sağ alt çeyrekte simgeden oyulmuş bir şimşek durur.
+- **Beta.7 sonrası:** Bazı simgeler bulanık göründü (ölçek %100, monitörler aynı ölçekte; yani DPI değil). Sebep,
+  16 px'te 1 px'lik kavislerin (fare gövdesi, kulaklık bandı) yumuşatılıp gri piksellere dönmesiydi. 16 px'te simgeler
+  ve şimşek artık elle çizilmiş piksel haritaları (`PixelGlyphs`): her piksel ya tam opak ya tam saydam. 20 px ve
+  üstü vektör çizimde kaldı.

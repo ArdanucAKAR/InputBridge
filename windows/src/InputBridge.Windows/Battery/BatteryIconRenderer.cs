@@ -49,6 +49,14 @@ public static class BatteryIconRenderer
         var boxes = BatteryIconLayout.Compute(size, charging);
 
         var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        // At 16 px the glyph and bolt are whole pixels (see PixelGlyphs); a new bitmap starts transparent.
+        if (PixelGlyphs.Glyph(kind, size) is { } rows)
+        {
+            PixelGlyphs.Paint(bitmap, rows, boxes.Glyph, color);
+            if (boxes.Bolt is { } pixelBolt) PixelGlyphs.PaintCutOut(bitmap, PixelGlyphs.Bolt, pixelBolt, plain);
+            return bitmap;
+        }
+
         using var g = Graphics.FromImage(bitmap);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;

@@ -24,6 +24,22 @@ public class BatteryIconRendererTests
         Assert.True(Math.Max(ink.Width, ink.Height) >= size - 2, $"glyph is only {ink.Width}x{ink.Height} in a {size} px icon");
     }
 
+    [Theory]
+    [InlineData(DeviceKind.Keyboard)]
+    [InlineData(DeviceKind.Mouse)]
+    [InlineData(DeviceKind.Headset)]
+    [InlineData(DeviceKind.Trackpad)]
+    public void Draw_SixteenPixelsHasNoHalfTransparentPixels(DeviceKind kind)
+    {
+        // Antialiased edges are what made the 16 px glyphs look blurry.
+        foreach (var tone in new[] { IconTone.Normal, IconTone.Low, IconTone.Charging })
+        foreach (var dark in new[] { true, false })
+        {
+            using var bitmap = BatteryIconRenderer.Draw(tone, kind, dark, 16);
+            Assert.False(HasPixel(bitmap, c => c.A is > 0 and < 255), $"{kind} {tone} dark={dark} has soft pixels");
+        }
+    }
+
     [Fact]
     public void Draw_DarkTaskbarIsWhite_LightTaskbarIsBlack()
     {
