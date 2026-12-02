@@ -106,6 +106,22 @@ public class BatteryIconRendererTests
         Assert.True(HasInk(bitmap, new RectangleF(0, 0, 16, bolt.Top)), "no glyph ink above the bolt");
     }
 
+    [Theory]
+    [InlineData(DeviceKind.Headset, false, true, 0x20)]
+    [InlineData(DeviceKind.Keyboard, false, true, 0x20)]
+    [InlineData(DeviceKind.Mouse, true, true, 0x20)]
+    [InlineData(DeviceKind.Trackpad, false, false, 0xF3)]
+    public void Render_TrayIconDrawsLikeTheBitmap(DeviceKind kind, bool charging, bool dark, int background)
+    {
+        // What the shell gets must blend like Draw's bitmap: the curved edges are partly transparent.
+        var reading = new BatteryReading("test", "Test", kind, [new BatteryComponent(ComponentRole.Main, 80, charging)], DateTimeOffset.Now);
+        using var expected = BatteryIconRenderer.Draw(BatteryIconVisual.Tone(reading), kind, dark, 16);
+        using var icon = BatteryIconRenderer.Render(reading, dark, 16);
+
+        Assert.Equal(new Size(16, 16), icon.Size);
+        AlphaIconTests.AssertDrawsLike(expected, icon, background);
+    }
+
     [Fact]
     public void Draw_WritesPreviewPngs()
     {

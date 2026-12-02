@@ -185,3 +185,23 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
   istedi. Klavye, kulaklık, el ve şimşek artık Fluent'in `_filled` çizimleri. Fare dolu gövde, düğme dikişi oyuk
   (Fluent'in `keyboard_mouse_*_filled` faresi gibi). "Diğer" `battery_10_regular`'da kaldı: `battery_10_filled` 16
   px'te bulanıklaşan kalın, içi boş bir kabuk; regular olan zaten dolu pil gibi görünüyor.
+- **Dolu simgelerden sonra (2026-12-02, Windows'ta ölçüldü):** Asıl sorun çizimde değil, ikon oluşturmadaydı.
+  `Bitmap.GetHicon` alfayı doğru koruyor ama renk bitlerini alfa ile önceden çarpılmış (premultiplied) yazıyor;
+  Windows ikonun rengini düz alfa sayıp bir kez daha çarpıyor. Sonuç: beyaz ve kırmızı simgelerde her yarı saydam
+  kenar pikseli koyulaşıyordu (koyu görev çubuğunda kulaklık bandında alfa 191 olan piksel 198 yerine 150, alfa 80
+  olan 102 yerine 47). Siyah simgeler (açık tema) etkilenmiyordu, çünkü 0'ı çarpmak bir şey değiştirmiyor.
+  Kanıtlar:
+  - `GetIconInfo` ile okunan renk bitleri (A=80'de RGB 80,80,80; olması gereken 255,255,255).
+  - `DrawIconEx` çıktısı: en büyük hata 65 seviye; düz alfalı DIB'de 1.
+  - Gerçek tepsinin (taşma menüsü) ekran görüntüsü. Aynı simge iki yoldan eklendi ve pikseller iki modele uyduruldu.
+    `GetHicon`, "iki kez çarpılmış" modeline ortalama 0,8 seviye hatayla uyuyor; düz alfa modelinden 7,0 sapıyor.
+    Yeni yol düz alfa modeline ortalama 1,0 hatayla uyuyor.
+  - Boyut sorunu yok: tepsi %100'de 16 px ikonu yeniden ölçeklemeden 1:1 çiziyor (pikseller tam sayı bir ofsette
+    oturuyor).
+  - `Draw_WritesPreviewPngs` çıktıları (GDI+) temizdi: delikler ve winding doğru, yalnızca kavislerde beklenen
+    yarı saydam pikseller var.
+  Düzeltme: ikonlar artık `AlphaIcon.FromBitmap` ile, düz ARGB tutan 32 bpp bir DIB section'dan `CreateIconIndirect`
+  ile oluşturuluyor. Tamamen saydam pikseller için bir AND maskesi de ekleniyor. Ana tepsi simgesinin güncelleme
+  rozeti (`AppIcons.CreateBadgedIcon`) de aynı hatayı taşıdığı için aynı yolu kullanıyor. Testler simgeyi
+  `DrawIconEx` ile koyu (0x20) ve açık (0xF3) zemine çizip her pikseli düz alfa karışımıyla (±1) karşılaştırıyor.
+  Alfa temizliği (≤63 / ≥192) olduğu gibi kaldı; bu ölçümler onu değiştirmek için bir sebep göstermedi.

@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 using Media = System.Windows.Media;
 
 namespace InputBridge.Windows;
@@ -57,16 +56,7 @@ internal static class AppIcons
             g.FillEllipse(white, cx - barWidth / 2f, badge.Y + diameter * 0.66f, barWidth, barWidth);
         }
 
-        var handle = bitmap.GetHicon();
-        try
-        {
-            using var temporary = Icon.FromHandle(handle);
-            return (Icon)temporary.Clone();
-        }
-        finally
-        {
-            DestroyIcon(handle);
-        }
+        return AlphaIcon.FromBitmap(bitmap);
     }
 
     /// <summary>Small vector badge shown over the taskbar button while an update is ready.</summary>
@@ -82,8 +72,4 @@ internal static class AppIcons
         image.Freeze();
         return image;
     }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DestroyIcon(IntPtr handle);
 }

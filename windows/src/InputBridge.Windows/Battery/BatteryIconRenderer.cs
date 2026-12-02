@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
 
 namespace InputBridge.Windows;
 
@@ -29,16 +28,7 @@ public static class BatteryIconRenderer
     public static Icon Render(BatteryReading reading, bool darkTaskbar, int size)
     {
         using var bitmap = Draw(BatteryIconVisual.Tone(reading), reading.Kind, darkTaskbar, size);
-        var handle = bitmap.GetHicon();
-        try
-        {
-            using var temporary = Icon.FromHandle(handle);
-            return (Icon)temporary.Clone();
-        }
-        finally
-        {
-            DestroyIcon(handle);
-        }
+        return AlphaIcon.FromBitmap(bitmap);
     }
 
     /// <summary>
@@ -111,8 +101,4 @@ public static class BatteryIconRenderer
         using var brush = new SolidBrush(color);
         g.FillPath(brush, bolt);
     }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DestroyIcon(IntPtr handle);
 }
