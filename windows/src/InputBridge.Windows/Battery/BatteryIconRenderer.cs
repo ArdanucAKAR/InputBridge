@@ -1,21 +1,37 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Drawing.Text;
 using System.Runtime.InteropServices;
 
 namespace InputBridge.Windows;
 
-/// <summary>Draws a device's battery tray icon (GDI+): what the device is, red when low, with a bolt while charging.</summary>
+/// <summary>
+/// Draws a device's battery tray icon (GDI+): what the device is, red when low, with a bolt while charging. The symbols
+/// come from Windows' own icon font, the one the settings window uses, so they match the rest of the system.
+/// </summary>
 public static class BatteryIconRenderer
 {
     private static readonly Color LowColor = Color.FromArgb(0xE8, 0x11, 0x23);
 
-    // Lightning bolt in a unit box (x right, y down).
-    private static readonly PointF[] Bolt =
-    [
-        new(0.62f, 0.00f), new(0.06f, 0.58f), new(0.44f, 0.58f), new(0.30f, 1.00f),
-        new(0.94f, 0.38f), new(0.56f, 0.38f), new(0.80f, 0.00f)
-    ];
+    /// <summary>Segoe Fluent Icons ships with Windows 11; Windows 10 has the same code points in Segoe MDL2 Assets.</summary>
+    private static readonly string[] IconFonts = ["Segoe Fluent Icons", "Segoe MDL2 Assets"];
+
+    public const string KeyboardSymbol = "";  // KeyboardClassic
+    public const string MouseSymbol = "";     // Mouse
+    public const string HeadsetSymbol = "";   // Headphone
+    public const string TrackpadSymbol = "";  // Touchpad
+    public const string OtherSymbol = "";     // Battery10
+    public const string BoltSymbol = "";      // LightningBolt
+
+    public static string Symbol(DeviceKind kind) => kind switch
+    {
+        DeviceKind.Keyboard => KeyboardSymbol,
+        DeviceKind.Mouse => MouseSymbol,
+        DeviceKind.Headset => HeadsetSymbol,
+        DeviceKind.Trackpad => TrackpadSymbol,
+        _ => OtherSymbol
+    };
 
     public static Icon Render(BatteryReading reading, bool darkTaskbar, int size)
     {
@@ -33,225 +49,82 @@ public static class BatteryIconRenderer
     }
 
     /// <summary>
-    /// The device glyph across the whole icon (see <see cref="BatteryIconLayout"/>); the percentage is in the tooltip.
-    /// White on a dark taskbar, black on a light one; the glyph turns red when low. While charging a bolt sits in the
+    /// The device symbol across the whole icon (see <see cref="BatteryIconLayout"/>); the percentage is in the tooltip.
+    /// White on a dark taskbar, black on a light one; the symbol turns red when low. While charging a bolt sits in the
     /// bottom-right corner.
     /// </summary>
     public static Bitmap Draw(IconTone tone, DeviceKind kind, bool darkTaskbar, int size)
     {
         var plain = darkTaskbar ? Color.White : Color.Black;
-        var color = tone switch
-        {
-            IconTone.Low => LowColor,
-            _ => plain
-        };
-        var charging = tone == IconTone.Charging;
-        var boxes = BatteryIconLayout.Compute(size, charging);
+        var color = tone == IconTone.Low ? LowColor : plain;
+        var boxes = BatteryIconLayout.Compute(size, tone == IconTone.Charging);
 
         var bitmap = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-        // At 16 px the glyph and bolt are whole pixels (see PixelGlyphs); a new bitmap starts transparent.
-        if (PixelGlyphs.Glyph(kind, size) is { } rows)
-        {
-            PixelGlyphs.Paint(bitmap, rows, boxes.Glyph, color);
-            if (boxes.Bolt is { } pixelBolt) PixelGlyphs.PaintCutOut(bitmap, PixelGlyphs.Bolt, pixelBolt, plain);
-            return bitmap;
-        }
-
         using var g = Graphics.FromImage(bitmap);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.Clear(Color.Transparent);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        // Grid fitting uses the font's hinting, which keeps the symbols' strokes on whole pixels at 16 px. ClearType
+        // would need an opaque background.
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-        DrawGlyph(g, kind, boxes.Glyph, color, StrokeWidth(size));
-        if (boxes.Bolt is { } bolt) DrawBolt(g, plain, bolt);
+        using var family = IconFamily();
+        DrawSymbol(g, family, Symbol(kind), boxes.Glyph, color);
+        if (boxes.Bolt is { } bolt) DrawBolt(g, family, bolt, plain);
         return bitmap;
     }
 
-    /// <summary>A small bolt in <paramref name="box"/>, cut out of the glyph under it with a transparent margin.</summary>
-    private static void DrawBolt(Graphics g, Color color, RectangleF box)
+    /// <summary>
+    /// The symbol at an em size of the box's height (the icon font is drawn for 16, 20, 24 and 32 px), centred on its
+    /// ink and moved to whole pixels so the hinted strokes stay sharp.
+    /// </summary>
+    private static void DrawSymbol(Graphics g, FontFamily family, string symbol, RectangleF box, Color color)
     {
-        // Wider than the bolt's natural 0.66 so its diagonals stay solid at 16 px.
-        var height = box.Height;
-        var width = Math.Min(box.Width, height * 0.9f);
-        var left = box.Left + (box.Width - width) / 2f;
-        var points = Bolt.Select(p => new PointF(left + p.X * width, box.Top + p.Y * height)).ToArray();
+        using var font = new Font(family, box.Height, FontStyle.Regular, GraphicsUnit.Pixel);
+        using var brush = new SolidBrush(color);
+        g.DrawString(symbol, font, brush, Origin(family, symbol, box), StringFormat.GenericTypographic);
+    }
 
-        using var bolt = new GraphicsPath();
-        bolt.AddPolygon(points);
-
-        using (var margin = (GraphicsPath)bolt.Clone())
-        using (var pen = new Pen(Color.Black, Math.Max(2f, height / 3f)) { LineJoin = LineJoin.Round })
+    /// <summary>The bolt in <paramref name="box"/>, cut out of the symbol under it with a transparent margin.</summary>
+    private static void DrawBolt(Graphics g, FontFamily family, RectangleF box, Color color)
+    {
+        var origin = Origin(family, BoltSymbol, box);
+        using (var outline = new GraphicsPath())
+        using (var pen = new Pen(Color.Black, Math.Max(2f, box.Height / 4f)) { LineJoin = LineJoin.Round })
         using (var clear = new SolidBrush(Color.Transparent))
         {
+            outline.AddString(BoltSymbol, family, (int)FontStyle.Regular, box.Height, origin, StringFormat.GenericTypographic);
+            using var margin = (GraphicsPath)outline.Clone();
             margin.Widen(pen);
             var mode = g.CompositingMode;
             g.CompositingMode = CompositingMode.SourceCopy;
             g.FillPath(clear, margin);
-            g.FillPath(clear, bolt);
+            g.FillPath(clear, outline);
             g.CompositingMode = mode;
         }
 
-        // Under 8 px tall (16 px icons) the bolt's thin diagonals fade to grey, so a thin outline in the same colour fattens them.
-        using var fill = new SolidBrush(color);
-        g.FillPath(fill, bolt);
-        if (height < 8)
+        DrawSymbol(g, family, BoltSymbol, box, color);
+    }
+
+    /// <summary>Where to draw <paramref name="symbol"/> so its ink is centred in <paramref name="box"/>, in whole pixels.</summary>
+    private static PointF Origin(FontFamily family, string symbol, RectangleF box)
+    {
+        using var path = new GraphicsPath();
+        path.AddString(symbol, family, (int)FontStyle.Regular, box.Height, PointF.Empty, StringFormat.GenericTypographic);
+        var ink = path.GetBounds();
+        if (ink.Width <= 0 || ink.Height <= 0) return box.Location;
+        return new PointF(
+            MathF.Round(box.X + (box.Width - ink.Width) / 2f - ink.X),
+            MathF.Round(box.Y + (box.Height - ink.Height) / 2f - ink.Y));
+    }
+
+    private static FontFamily IconFamily()
+    {
+        foreach (var name in IconFonts)
         {
-            using var edge = new Pen(color, 0.6f) { LineJoin = LineJoin.Round };
-            g.DrawPath(edge, bolt);
+            try { return new FontFamily(name); }
+            catch (ArgumentException) { /* not installed; try the next one */ }
         }
-    }
-
-    // Device glyphs. Each is drawn in a shape box of the given aspect (width / height) fitted into the glyph box; the
-    // positions below are fractions of that shape box (x right, y down), like the bolt.
-    private const float KeyboardAspect = 2.0f;
-    private const float MouseAspect = 0.62f;
-    private const float MouseLineEnd = 0.45f;    // the centre line runs from the top down to here
-    private const float HeadsetAspect = 1.2f;
-    private const float HeadsetBandEnd = 0.62f;  // the band arc comes down to here at both sides
-    private const float HeadsetCupTop = 0.5f;
-    private const float HeadsetCupWidth = 0.25f;
-    private const float BatteryAspect = 2.0f;
-    private const float BatteryNubTop = 0.3f;    // the terminal spans 0.3 to 0.7 of the height
-
-    /// <summary>
-    /// Glyph strokes are about a twelfth of the icon, rounded down so the small glyphs keep an open interior:
-    /// 1 px at 16 and 20, 2 px at 24 and 32.
-    /// </summary>
-    private static int StrokeWidth(int size) => Math.Max(1, (int)(size / 12f));
-
-    private static void DrawGlyph(Graphics g, DeviceKind kind, RectangleF box, Color color, int stroke)
-    {
-        var aspect = kind switch
-        {
-            DeviceKind.Keyboard => KeyboardAspect,
-            DeviceKind.Mouse => MouseAspect,
-            DeviceKind.Headset => HeadsetAspect,
-            _ => BatteryAspect
-        };
-        // The mouse needs room for a pixel of space on each side of its centre line, whatever its aspect.
-        var minWidth = kind == DeviceKind.Mouse ? 3 * stroke + 2 : 0;
-        var shape = ShapeBox(box, aspect, stroke, minWidth);
-
-        using var pen = new Pen(color, stroke) { LineJoin = LineJoin.Round };
-        using var brush = new SolidBrush(color);
-        switch (kind)
-        {
-            case DeviceKind.Keyboard: DrawKeyboard(g, shape, stroke, pen, brush); break;
-            case DeviceKind.Mouse: DrawMouse(g, shape, stroke, pen); break;
-            case DeviceKind.Headset: DrawHeadset(g, shape, stroke, pen, brush); break;
-            default: DrawBattery(g, shape, stroke, pen, brush); break;
-        }
-    }
-
-    /// <summary>
-    /// The largest box of <paramref name="aspect"/> that fits in <paramref name="box"/>, in whole pixels and centred.
-    /// Its width has the stroke's parity so a centre line lands on whole pixels and the glyph stays symmetric, and is at
-    /// least <paramref name="minWidth"/> when the box allows.
-    /// </summary>
-    private static Rectangle ShapeBox(RectangleF box, float aspect, int stroke, int minWidth)
-    {
-        var height = (int)box.Height;
-        var ideal = MathF.Max(height * aspect, minWidth);
-        if (ideal > box.Width)
-        {
-            ideal = box.Width;
-            height = Math.Min(height, (int)MathF.Round(ideal / aspect));
-        }
-        // The nearest width of the stroke's parity, still inside the box.
-        var width = stroke + 2 * (int)MathF.Round((ideal - stroke) / 2f, MidpointRounding.AwayFromZero);
-        if (width > box.Width) width -= 2;
-
-        var left = (int)box.Left + ((int)box.Width - width) / 2;
-        var top = (int)box.Top + ((int)box.Height - height) / 2;
-        return new Rectangle(left, top, width, height);
-    }
-
-    /// <summary>The shape box shrunk by half a stroke, so a pen of that width draws its outline inside the box.</summary>
-    private static RectangleF Inset(Rectangle shape, int stroke)
-    {
-        var half = stroke / 2f;
-        return new RectangleF(shape.X + half, shape.Y + half, shape.Width - stroke, shape.Height - stroke);
-    }
-
-    /// <summary>A rounded outline with one row of keys, a stroke apart.</summary>
-    private static void DrawKeyboard(Graphics g, Rectangle shape, int stroke, Pen pen, Brush brush)
-    {
-        var outline = Inset(shape, stroke);
-        using (var body = RoundedRectangle(outline, Math.Max(stroke, shape.Height * 0.2f)))
-        {
-            g.DrawPath(pen, body);
-        }
-
-        // Keys are a stroke wide and a stroke apart, a stroke inside the outline at both ends. The row is centred in
-        // the interior with at least a pixel clear above and below, so it gets shorter when the keyboard is squeezed.
-        var span = shape.Width - 4 * stroke;
-        var keys = Math.Max(1, (span + stroke) / (2 * stroke));
-        var used = keys * 2 * stroke - stroke;
-        var left = shape.X + 2 * stroke + (span - used) / 2;
-        var interior = shape.Height - 2 * stroke;
-        var keyHeight = Math.Min(stroke, interior - 2);
-        if (keyHeight < 1) return;
-        var top = shape.Y + stroke + (interior - keyHeight) / 2;
-        for (var i = 0; i < keys; i++)
-        {
-            g.FillRectangle(brush, left + i * 2 * stroke, top, stroke, keyHeight);
-        }
-    }
-
-    /// <summary>
-    /// A capsule with a centre line from the top: the split between the two buttons. With 1 px strokes (16 and 20 px)
-    /// a line across closes the buttons off, which keeps the small, round mouse from reading as a power symbol; with
-    /// thicker strokes it would crowd the interior into a face.
-    /// </summary>
-    private static void DrawMouse(Graphics g, Rectangle shape, int stroke, Pen pen)
-    {
-        var outline = Inset(shape, stroke);
-        using (var body = RoundedRectangle(outline, outline.Width / 2f))
-        {
-            g.DrawPath(pen, body);
-        }
-
-        var x = shape.X + shape.Width / 2f;
-        var y = shape.Y + MathF.Round(shape.Height * MouseLineEnd - stroke / 2f) + stroke / 2f;
-        g.DrawLine(pen, x, outline.Top, x, y);
-        if (stroke == 1) g.DrawLine(pen, outline.Left, y, outline.Right, y);
-    }
-
-    /// <summary>A band arc over the top with a filled cup at each end.</summary>
-    private static void DrawHeadset(Graphics g, Rectangle shape, int stroke, Pen pen, Brush brush)
-    {
-        var outline = Inset(shape, stroke);
-        var bandEnd = shape.Y + shape.Height * HeadsetBandEnd;
-        g.DrawArc(pen, outline.X, outline.Y, outline.Width, 2 * (bandEnd - outline.Y), 180, 180);
-
-        var cupWidth = Math.Max(2 * stroke, (int)MathF.Round(shape.Width * HeadsetCupWidth));
-        var cupTop = shape.Y + (int)MathF.Round(shape.Height * HeadsetCupTop);
-        var cupHeight = shape.Bottom - cupTop;
-        g.FillRectangle(brush, shape.X, cupTop, cupWidth, cupHeight);
-        g.FillRectangle(brush, shape.Right - cupWidth, cupTop, cupWidth, cupHeight);
-    }
-
-    /// <summary>A battery outline with its terminal on the right; used for trackpads and other devices.</summary>
-    private static void DrawBattery(Graphics g, Rectangle shape, int stroke, Pen pen, Brush brush)
-    {
-        var nub = stroke;
-        var body = Inset(new Rectangle(shape.X, shape.Y, shape.Width - nub, shape.Height), stroke);
-        g.DrawRectangle(pen, body.X, body.Y, body.Width, body.Height);
-
-        var inset = (int)MathF.Round(shape.Height * BatteryNubTop);
-        g.FillRectangle(brush, shape.Right - nub, shape.Y + inset, nub, shape.Height - 2 * inset);
-    }
-
-    private static GraphicsPath RoundedRectangle(RectangleF r, float radius)
-    {
-        var d = Math.Min(2 * radius, Math.Min(r.Width, r.Height));
-        var path = new GraphicsPath();
-        path.AddArc(r.Left, r.Top, d, d, 180, 90);
-        path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        return path;
+        throw new InvalidOperationException("Neither Segoe Fluent Icons nor Segoe MDL2 Assets is installed.");
     }
 
     [DllImport("user32.dll", SetLastError = true)]

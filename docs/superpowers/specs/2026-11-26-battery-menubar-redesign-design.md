@@ -164,3 +164,7 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
   16 px'te 1 px'lik kavislerin (fare gövdesi, kulaklık bandı) yumuşatılıp gri piksellere dönmesiydi. 16 px'te simgeler
   ve şimşek artık elle çizilmiş piksel haritaları (`PixelGlyphs`): her piksel ya tam opak ya tam saydam. 20 px ve
   üstü vektör çizimde kaldı.
+- **Beta.8 sonrası:** Kullanıcı tepside de ayarlar penceresinin simge yazı tipini istedi. Simgeler artık Segoe Fluent
+  Icons'tan (Windows 10'da aynı kodlarla Segoe MDL2 Assets) çiziliyor: klavye `E765`, fare `E962`, kulaklık `E7F6`,
+  trackpad `EFA5`, diğerleri pil `E83F`, şarj şimşeği `E945`. Yazı tipinin ipuçlarıyla (`AntiAliasGridFit`) çizilip
+  tam piksele hizalanıyor; elle çizilmiş piksel haritaları ve vektör şekiller kaldırıldı.

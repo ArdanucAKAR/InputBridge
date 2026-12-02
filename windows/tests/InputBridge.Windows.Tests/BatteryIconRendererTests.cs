@@ -13,6 +13,7 @@ public class BatteryIconRendererTests
     [InlineData(DeviceKind.Mouse, 16)]
     [InlineData(DeviceKind.Headset, 16)]
     [InlineData(DeviceKind.Other, 16)]
+    [InlineData(DeviceKind.Trackpad, 16)]
     [InlineData(DeviceKind.Trackpad, 20)]
     [InlineData(DeviceKind.Keyboard, 32)]
     public void Draw_GlyphUsesMostOfTheIcon(DeviceKind kind, int size)
@@ -20,24 +21,18 @@ public class BatteryIconRendererTests
         using var bitmap = BatteryIconRenderer.Draw(IconTone.Normal, kind, darkTaskbar: true, size);
         var ink = InkBounds(bitmap);
 
-        // Every glyph spans the icon in its long direction, give or take a pixel of antialiasing at each end.
-        Assert.True(Math.Max(ink.Width, ink.Height) >= size - 2, $"glyph is only {ink.Width}x{ink.Height} in a {size} px icon");
+        // The icon font draws each symbol across most of its em box, with a little padding.
+        Assert.True(Math.Max(ink.Width, ink.Height) >= size * 0.7f, $"glyph is only {ink.Width}x{ink.Height} in a {size} px icon");
     }
 
-    [Theory]
-    [InlineData(DeviceKind.Keyboard)]
-    [InlineData(DeviceKind.Mouse)]
-    [InlineData(DeviceKind.Headset)]
-    [InlineData(DeviceKind.Trackpad)]
-    public void Draw_SixteenPixelsHasNoHalfTransparentPixels(DeviceKind kind)
+    [Fact]
+    public void Symbol_IsTheIconFontGlyphForTheKind()
     {
-        // Antialiased edges are what made the 16 px glyphs look blurry.
-        foreach (var tone in new[] { IconTone.Normal, IconTone.Low, IconTone.Charging })
-        foreach (var dark in new[] { true, false })
-        {
-            using var bitmap = BatteryIconRenderer.Draw(tone, kind, dark, 16);
-            Assert.False(HasPixel(bitmap, c => c.A is > 0 and < 255), $"{kind} {tone} dark={dark} has soft pixels");
-        }
+        Assert.Equal("\uE765", BatteryIconRenderer.Symbol(DeviceKind.Keyboard));
+        Assert.Equal("\uE962", BatteryIconRenderer.Symbol(DeviceKind.Mouse));
+        Assert.Equal("\uE7F6", BatteryIconRenderer.Symbol(DeviceKind.Headset));
+        Assert.Equal("\uEFA5", BatteryIconRenderer.Symbol(DeviceKind.Trackpad));
+        Assert.Equal("\uE83F", BatteryIconRenderer.Symbol(DeviceKind.Other));
     }
 
     [Fact]
