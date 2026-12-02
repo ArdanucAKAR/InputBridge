@@ -35,6 +35,26 @@ public class BatteryIconRendererTests
         Assert.Equal("\uE83F", BatteryIconRenderer.Symbol(DeviceKind.Other));
     }
 
+    [Theory]
+    [InlineData(DeviceKind.Keyboard)]
+    [InlineData(DeviceKind.Mouse)]
+    [InlineData(DeviceKind.Headset)]
+    [InlineData(DeviceKind.Trackpad)]
+    [InlineData(DeviceKind.Other)]
+    public void Draw_LeavesNoFaintFringeOrNearlySolidPixels(DeviceKind kind)
+    {
+        // A screenshot of the 16 px keyboard showed ~10 % halos around its keys next to the crisp system icons.
+        foreach (var tone in new[] { IconTone.Normal, IconTone.Low, IconTone.Charging })
+        foreach (var dark in new[] { true, false })
+        {
+            using var bitmap = BatteryIconRenderer.Draw(tone, kind, dark, 16);
+            Assert.False(
+                HasPixel(bitmap, c => c.A is > 0 and <= BatteryIconRenderer.FringeAlpha
+                    || c.A is >= BatteryIconRenderer.SolidAlpha and < 255),
+                $"{kind} {tone} dark={dark} has soft pixels left");
+        }
+    }
+
     [Fact]
     public void Draw_DarkTaskbarIsWhite_LightTaskbarIsBlack()
     {

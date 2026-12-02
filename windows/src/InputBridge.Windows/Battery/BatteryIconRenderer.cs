@@ -70,7 +70,32 @@ public static class BatteryIconRenderer
         using var family = IconFamily();
         DrawSymbol(g, family, Symbol(kind), boxes.Glyph, color);
         if (boxes.Bolt is { } bolt) DrawBolt(g, family, bolt, plain);
+        g.Flush();
+        Sharpen(bitmap);
         return bitmap;
+    }
+
+    /// <summary>Alpha at or below this is a faint fringe and is cleared.</summary>
+    public const int FringeAlpha = 63;
+
+    /// <summary>Alpha at or above this is a nearly covered pixel and is made opaque.</summary>
+    public const int SolidAlpha = 192;
+
+    /// <summary>
+    /// Clears the faint fringe the font's antialiasing leaves around small details (the keyboard's keys) and fills the
+    /// nearly covered pixels, so at 16 px the symbol is as crisp as the system's own tray icons. Pixels that are well
+    /// inside a curve's edge keep their partial alpha.
+    /// </summary>
+    private static void Sharpen(Bitmap bitmap)
+    {
+        for (var y = 0; y < bitmap.Height; y++)
+        for (var x = 0; x < bitmap.Width; x++)
+        {
+            var c = bitmap.GetPixel(x, y);
+            if (c.A is 0 or 255) continue;
+            if (c.A <= FringeAlpha) bitmap.SetPixel(x, y, Color.Transparent);
+            else if (c.A >= SolidAlpha) bitmap.SetPixel(x, y, Color.FromArgb(255, c.R, c.G, c.B));
+        }
     }
 
     /// <summary>

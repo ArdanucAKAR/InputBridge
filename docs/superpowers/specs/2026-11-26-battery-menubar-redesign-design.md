@@ -168,3 +168,7 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
   Icons'tan (Windows 10'da aynı kodlarla Segoe MDL2 Assets) çiziliyor: klavye `E765`, fare `E962`, kulaklık `E7F6`,
   trackpad `EFA5`, diğerleri pil `E83F`, şarj şimşeği `E945`. Yazı tipinin ipuçlarıyla (`AntiAliasGridFit`) çizilip
   tam piksele hizalanıyor; elle çizilmiş piksel haritaları ve vektör şekiller kaldırıldı.
+- **Beta.9 sonrası:** Kullanıcının ekran görüntüsünde (%100) simgeler 1:1 çiziliyordu; ana çizgiler sistem
+  simgelerindeki gibi tam beyaz 1 px idi. Fark, klavye tuşlarının çevresindeki ~%10'luk soluk hale ve farenin alt
+  kavisindeki yarı saydam piksellerdeydi. Çizimden sonra alfa ≤63 olan pikseller temizleniyor, ≥192 olanlar tam opak
+  yapılıyor; aradaki kavis pikselleri kalıyor.
