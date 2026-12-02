@@ -134,4 +134,4 @@ Bug reports and pull requests are welcome. Building from source and the release 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The Windows tray icons use Fluent UI System Icons (MIT, Microsoft); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

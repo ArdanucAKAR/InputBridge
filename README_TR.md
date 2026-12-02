@@ -123,4 +123,4 @@ Otomatik kurulum iki uygulamada da isteğe bağlıdır; otomatik kontrol kapatı
 
 ## Lisans
 
-MIT. Ayrıntılar için [LICENSE](LICENSE).
+MIT. Ayrıntılar için [LICENSE](LICENSE). Windows tepsi simgeleri Fluent UI System Icons'u (MIT, Microsoft) kullanır; bkz. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

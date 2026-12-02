@@ -21,18 +21,32 @@ public class BatteryIconRendererTests
         using var bitmap = BatteryIconRenderer.Draw(IconTone.Normal, kind, darkTaskbar: true, size);
         var ink = InkBounds(bitmap);
 
-        // The icon font draws each symbol across most of its em box, with a little padding.
+        // Fluent icons leave one or two pixels of padding around the symbol.
         Assert.True(Math.Max(ink.Width, ink.Height) >= size * 0.7f, $"glyph is only {ink.Width}x{ink.Height} in a {size} px icon");
     }
 
     [Fact]
-    public void Symbol_IsTheIconFontGlyphForTheKind()
+    public void IconName_IsTheFluentIconForTheKind()
     {
-        Assert.Equal("\uE765", BatteryIconRenderer.Symbol(DeviceKind.Keyboard));
-        Assert.Equal("\uE962", BatteryIconRenderer.Symbol(DeviceKind.Mouse));
-        Assert.Equal("\uE7F6", BatteryIconRenderer.Symbol(DeviceKind.Headset));
-        Assert.Equal("\uEFA5", BatteryIconRenderer.Symbol(DeviceKind.Trackpad));
-        Assert.Equal("\uE83F", BatteryIconRenderer.Symbol(DeviceKind.Other));
+        Assert.Equal("keyboard_regular", BatteryIconRenderer.IconName(DeviceKind.Keyboard));
+        Assert.Equal("mouse_regular", BatteryIconRenderer.IconName(DeviceKind.Mouse));
+        Assert.Equal("headphones_regular", BatteryIconRenderer.IconName(DeviceKind.Headset));
+        Assert.Equal("hand_point_regular", BatteryIconRenderer.IconName(DeviceKind.Trackpad));
+        Assert.Equal("battery_10_regular", BatteryIconRenderer.IconName(DeviceKind.Other));
+    }
+
+    [Fact]
+    public void Draw_StraightEdgesLandOnWholePixels()
+    {
+        // keyboard_16_regular's frame runs from y 3 to 4 between x 3 and 13: drawn 1:1 that row is fully covered
+        // and the rows on either side are empty, the way the system's own tray icons look.
+        using var bitmap = BatteryIconRenderer.Draw(IconTone.Normal, DeviceKind.Keyboard, darkTaskbar: true, 16);
+        for (var x = 3; x < 13; x++)
+        {
+            Assert.Equal(255, bitmap.GetPixel(x, 3).A);
+            Assert.Equal(0, bitmap.GetPixel(x, 2).A);
+            Assert.Equal(0, bitmap.GetPixel(x, 4).A);
+        }
     }
 
     [Theory]
@@ -98,7 +112,7 @@ public class BatteryIconRendererTests
         Directory.CreateDirectory(folder);
         const int Zoom = 8;
 
-        var kinds = new[] { DeviceKind.Keyboard, DeviceKind.Mouse, DeviceKind.Headset, DeviceKind.Other };
+        var kinds = new[] { DeviceKind.Keyboard, DeviceKind.Mouse, DeviceKind.Headset, DeviceKind.Trackpad, DeviceKind.Other };
         var tones = new[] { IconTone.Normal, IconTone.Low, IconTone.Charging };
         var sizes = new[] { 16, 20, 24, 32 };
         var written = new List<string>();

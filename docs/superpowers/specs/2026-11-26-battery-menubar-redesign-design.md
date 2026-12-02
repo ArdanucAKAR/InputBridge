@@ -172,3 +172,12 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
   simgelerindeki gibi tam beyaz 1 px idi. Fark, klavye tuşlarının çevresindeki ~%10'luk soluk hale ve farenin alt
   kavisindeki yarı saydam piksellerdeydi. Çizimden sonra alfa ≤63 olan pikseller temizleniyor, ≥192 olanlar tam opak
   yapılıyor; aradaki kavis pikselleri kalıyor.
+- **Beta.10 sonrası:** Kullanıcı Fluent UI System Icons'un SVG'lerini istedi. Bu simgeler her boyut (16, 20, 24, 32)
+  için ayrı çizilmiş, çizgileri o boyutta tam piksele oturuyor; yazı tipi ipuçlarına gerek kalmıyor. Yol verileri
+  `FluentIcons.cs`'e gömüldü (`@fluentui/svg-icons` 1.1.347, MIT; bildirim `THIRD-PARTY-NOTICES.md`'de) ve `SvgPath`
+  ile GDI+ yollarına çevriliyor (`PixelOffsetMode.Half`: SVG'deki gibi piksel 0..1'i kaplar). Klavye `keyboard`,
+  kulaklık `headphones`, trackpad `hand_point` (Mac'teki el simgesinin karşılığı), diğerleri `battery_10`, şimşek
+  `flash` (dolu). Fluent'te tek başına fare olmadığı için fare, `keyboard_mouse`'taki fareden aynı çizgi
+  kalınlıklarıyla dört boyutta yeniden çizildi; ortadaki dikiş tam piksele denk gelsin diye genişliği tek sayı.
+  Tam karşılığı olmayan boyutlarda tam katı büyütülür (32 px klavye = 16 px × 2), olmazsa iki katı yarıya indirilir
+  (8 px şimşek = 16 px ÷ 2). Alfa temizliği (≤63 / ≥192) kaldı.
