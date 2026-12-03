@@ -205,3 +205,22 @@ Uygulama gerçek bir Mac'te derlenip çalıştırıldı; menü çubuğu ekran g�
   rozeti (`AppIcons.CreateBadgedIcon`) de aynı hatayı taşıdığı için aynı yolu kullanıyor. Testler simgeyi
   `DrawIconEx` ile koyu (0x20) ve açık (0xF3) zemine çizip her pikseli düz alfa karışımıyla (±1) karşılaştırıyor.
   Alfa temizliği (≤63 / ≥192) olduğu gibi kaldı; bu ölçümler onu değiştirmek için bir sebep göstermedi.
+
+## Windows: Logitech kulaklık (PRO X 2 LIGHTSPEED, 2026-12-03)
+
+- Kullanıcının PRO X 2 LIGHTSPEED kulaklığı (046d:0af7) Windows'ta görünmüyordu. Pil kaynağı yalnızca 0xFF00
+  kullanım sayfasındaki HID++ koleksiyonlarını tarıyor; kulaklığın kendi alıcısı ise MI_03'te 0x000C (medya),
+  0xFF13 ve 0xFFA0 koleksiyonları sunuyor ve HID++ konuşmuyor.
+- Protokol, G HUB'ın 0xFFA0 üzerinden aldığı yanıtlar pasif dinlenerek (Windows'ta giriş raporları her açan uygulamaya
+  kopyalanıyor) ve Linux'a önerilen `logitech-headset` pil sürücüsü yamasından (HeadsetControl'a dayanıyor)
+  çıkarıldı. Rapor kimliği 0x51, 64 bayt. Alıcının 3 numaralı özelliği mesajı kulaklığa iletiyor. İstek
+  `51 08 00 03 1C 00 03 00 04 0C`: kulaklık özelliği 4, fonksiyon 0, yazılım kimliği C (G HUB E kullanıyor).
+  Yanıt `51 0B 00 03 10 00 06 00 04 0C <yüzde> <yüzde> <durum>`; durum 2 ise şarj oluyor. Alıcı her iletimi
+  `51 03 00 03 1C` ile onaylıyor. Gerçek cihazda ölçüldü: yanıt ~20-60 ms'de geliyor (%34, %33, durum 0).
+- `LogitechHeadsetBatterySource` alıcının 0xFFA0 koleksiyonunu bir kez açıyor, dakikada bir soruyor. G HUB'ın
+  sorgularına gelen yanıtları da okuyup okumayı hemen güncelliyor. Kulaklık 3 sn içinde yanıt vermezse, pil
+  isteğine hata dönerse ya da "kapandı" çerçevesi gelirse (`51 05 …`, 6. bayt 0) okuma kalkıyor, simge gizleniyor.
+  Alıcı çıkarılınca da okuma siliniyor. Desteklenen model tablosunda şimdilik yalnızca 0x0AF7 var.
+- Doğrulandı: `InputBridge.exe --battery-dump` gerçek cihazdan %33 okudu.
+- Doğrulanmadı: şarj durumu ve kulaklık kapalıyken ne geldiği. 3 dakikalık kayıtta kablo takılmadı, kulaklık
+  kapanmadı; bu değerler Linux yamasından alındı. Zaman aşımı bu durumu her hâlükârda kapsıyor.

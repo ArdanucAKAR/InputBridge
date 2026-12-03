@@ -133,17 +133,19 @@ public partial class App : System.Windows.Application
         _batteryIcons = null;
     }
 
-    /// <summary>Writes the Logitech readings after 5 s to %TEMP%\InputBridge-battery.json (and a log beside it).</summary>
+    /// <summary>Writes the Logitech readings (receivers and headsets) after 5 s to %TEMP%\InputBridge-battery.json (and a log beside it).</summary>
     private static async Task DumpBatteriesAsync()
     {
         var settings = new SettingsStore().Load();
         var pattern = string.IsNullOrWhiteSpace(settings.KeyboardNamePattern) ? "G915|G913" : settings.KeyboardNamePattern;
         var log = new System.Collections.Concurrent.ConcurrentQueue<string>();
-        await using var source = new LogitechBatterySource(
-            () => new Regex(pattern, RegexOptions.IgnoreCase),
-            message => log.Enqueue($"{DateTimeOffset.Now:HH:mm:ss.fff} {message}"));
-        await source.StartAsync(CancellationToken.None);
+        void Log(string message) => log.Enqueue($"{DateTimeOffset.Now:HH:mm:ss.fff} {message}");
+        await using var receivers = new LogitechBatterySource(() => new Regex(pattern, RegexOptions.IgnoreCase), Log);
+        await using var headsets = new LogitechHeadsetBatterySource(Log);
+        await receivers.StartAsync(CancellationToken.None);
+        await headsets.StartAsync(CancellationToken.None);
         await Task.Delay(TimeSpan.FromSeconds(5));
+        var readings = receivers.Current.Concat(headsets.Current).ToList();
 
         var json = new JsonSerializerOptions
         {
@@ -152,7 +154,7 @@ public partial class App : System.Windows.Application
             Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
         };
         var temp = Path.GetTempPath();
-        await File.WriteAllTextAsync(Path.Combine(temp, "InputBridge-battery.json"), JsonSerializer.Serialize(source.Current, json));
+        await File.WriteAllTextAsync(Path.Combine(temp, "InputBridge-battery.json"), JsonSerializer.Serialize(readings, json));
         await File.WriteAllLinesAsync(Path.Combine(temp, "InputBridge-battery.log"), log);
     }
 

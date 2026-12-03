@@ -32,7 +32,7 @@ public sealed class AppRuntime
         PairingService.Changed += () => PairingsChanged?.Invoke();
         Updates = new UpdateService(Settings);
         Battery = new BatteryService(
-            [new LogitechBatterySource(KeyboardPattern)],
+            [new LogitechBatterySource(KeyboardPattern), new LogitechHeadsetBatterySource()],
             () => Settings.BatteryIndicatorsEnabled);
     }
 
